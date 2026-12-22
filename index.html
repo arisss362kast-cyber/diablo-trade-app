@@ -62,10 +62,16 @@ button{font-family:inherit;cursor:pointer}
 .warn{color:#ff9db4;letter-spacing:.08em;font-weight:700}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 6px var(--g);margin-right:5px}
 .hide{display:none!important}
+.pair span{cursor:pointer}
+.size{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.size button{min-width:52px;height:40px;font-weight:700;font-size:15px;color:var(--c);background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.45)}
+.size span{align-self:center;color:var(--m);font-size:13px;min-width:44px;text-align:center}
+.toast{white-space:nowrap;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#062a1c;color:var(--g);border:1px solid var(--g);padding:9px 16px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
 </style>
 </head>
 <body>
-<div class="wrap"><div class="card">
+<div style="width:100%;max-width:360px"><div class="wrap" id="wrap"><div class="card">
   <div class="scan" aria-hidden="true"></div>
   <div class="top">
     <div><div class="lbl">АКТИВ</div>
@@ -102,6 +108,9 @@ button{font-family:inherit;cursor:pointer}
   <div class="brand"><span class="o">DIABLO TRADE</span></div>
   <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span>AI</span></div>
 </div></div>
+<div class="size"><button id="minus" aria-label="Уменьшить плашку">A−</button><span id="pct">100%</span><button id="plus" aria-label="Увеличить плашку">A+</button></div>
+</div>
+<div class="toast" id="toast">Скопировано: <span id="toastTxt"></span></div>
 <script>
 (function () {
   var tg = window.Telegram && Telegram.WebApp;
@@ -122,11 +131,41 @@ button{font-family:inherit;cursor:pointer}
   if (P.b && P.b !== P.a) $("broker").textContent = "В терминале: " + P.b; else $("broker").classList.add("hide");
   if (!P.a) $("copy").classList.add("hide");
 
-  $("copy").onclick = function () {
-    var b = this, txt = P.b || P.a;
-    function done() { b.classList.add("ok"); b.innerHTML = OK; try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} }
+  function fallbackCopy(txt) {
+    var t = document.createElement("textarea");
+    t.value = txt; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, txt.length);
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(t); return ok;
+  }
+  function copyPair() {
+    var b = $("copy"), txt = P.a;
+    if (!txt) return;
+    function done() {
+      b.classList.add("ok"); b.innerHTML = OK;
+      $("toastTxt").textContent = txt; $("toast").classList.add("on");
+      setTimeout(function () { $("toast").classList.remove("on"); }, 1500);
+      try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+    }
+    if (fallbackCopy(txt)) { done(); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, done); else done();
-  };
+  }
+  $("copy").onclick = copyPair;
+  $("pair").onclick = copyPair;
+
+  // размер плашки: запоминается на этом устройстве
+  var size = 100;
+  try { size = +localStorage.getItem("dt_size") || 100; } catch (e) {}
+  function applySize() {
+    size = Math.max(60, Math.min(180, size));
+    $("wrap").style.zoom = size / 100; $("pct").textContent = size + "%";
+    try { localStorage.setItem("dt_size", size); } catch (e) {}
+    try { tg.CloudStorage.setItem("dt_size", String(size)); } catch (e) {}
+  }
+  try { tg.CloudStorage.getItem("dt_size", function (err, v) { if (!err && +v) { size = +v; applySize(); } }); } catch (e) {}
+  $("minus").onclick = function () { size -= 10; applySize(); };
+  $("plus").onclick = function () { size += 10; applySize(); };
+  applySize();
 
   function fmt(s) { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
 
