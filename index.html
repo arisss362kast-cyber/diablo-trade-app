@@ -9,7 +9,7 @@
 :root{--c:#00e5ff;--g:#2bff9a;--r:#ff3b6b;--t:#e6fbff;--m:#9fc6d6}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:#04070c;color:var(--t);font-family:Bahnschrift,"Segoe UI",Roboto,Arial,sans-serif}
-body{display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;min-height:100vh;
+body{display:flex;align-items:center;justify-content:center;padding:8px;min-height:100vh;overflow:hidden;
   background-image:linear-gradient(rgba(0,229,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.06) 1px,transparent 1px);background-size:28px 28px}
 .o{font-family:Orbitron,Bahnschrift,"Segoe UI",Roboto,sans-serif;letter-spacing:.04em}
 .wrap{width:100%;max-width:360px;filter:drop-shadow(0 0 22px rgba(0,229,255,.28))}
@@ -118,7 +118,6 @@ button{font-family:inherit;cursor:pointer}
   <div class="brand"><span class="o">DIABLO TRADE</span></div>
   <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span>AI</span></div>
 </div></div>
-<div class="size"><button id="minus" aria-label="Уменьшить плашку">A−</button><span id="pct">100%</span><button id="plus" aria-label="Увеличить плашку">A+</button></div>
 </div>
 <div class="toast" id="toast">Скопировано: <span id="toastTxt"></span></div>
 <script>
@@ -191,19 +190,16 @@ button{font-family:inherit;cursor:pointer}
   $("copy").onclick = copyPair;
   $("pair").onclick = copyPair;
 
-  // размер плашки: запоминается на этом устройстве
-  var size = 100;
-  try { size = +localStorage.getItem("dt_size") || 100; } catch (e) {}
-  function applySize() {
-    size = Math.max(60, Math.min(180, size));
-    $("wrap").style.zoom = size / 100; $("pct").textContent = size + "%";
-    try { localStorage.setItem("dt_size", size); } catch (e) {}
-    try { tg.CloudStorage.setItem("dt_size", String(size)); } catch (e) {}
+  // плашка сама подстраивается под размер окна Telegram
+  function fit() {
+    var w = $("wrap");
+    w.style.zoom = 1;
+    var r = w.getBoundingClientRect();
+    var k = Math.min((window.innerWidth - 16) / r.width, (window.innerHeight - 16) / r.height);
+    w.style.zoom = Math.max(0.5, Math.min(2.2, k));
   }
-  try { tg.CloudStorage.getItem("dt_size", function (err, v) { if (!err && +v) { size = +v; applySize(); } }); } catch (e) {}
-  $("minus").onclick = function () { size -= 10; applySize(); };
-  $("plus").onclick = function () { size += 10; applySize(); };
-  applySize();
+  window.addEventListener("resize", fit);
+  try { tg.onEvent("viewportChanged", fit); } catch (e) {}
 
   function fmt(s) { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
 
@@ -238,7 +234,7 @@ button{font-family:inherit;cursor:pointer}
       $("timer").textContent = ""; $("sigBar").classList.add("hide");
     }
   }
-  render(); setInterval(render, 1000);
+  render(); fit(); setTimeout(fit, 300); setInterval(render, 1000);
 })();
 </script>
 </body>
