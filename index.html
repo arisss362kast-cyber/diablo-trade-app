@@ -68,6 +68,13 @@ button{font-family:inherit;cursor:pointer}
 .size span{align-self:center;color:var(--m);font-size:13px;min-width:44px;text-align:center}
 .toast{white-space:nowrap;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#062a1c;color:var(--g);border:1px solid var(--g);padding:9px 16px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.toast{max-width:92vw;white-space:normal;text-align:center}
+.ask{display:flex;flex-direction:column;gap:8px}
+.askMain{height:52px;font-size:15px;font-weight:900;letter-spacing:.08em;color:#04070c;background:var(--c);border:none;box-shadow:0 0 18px rgba(0,229,255,.45)}
+.askRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.askRow button{height:38px;font-size:12px;color:var(--t);background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.35)}
+.ask button:active{transform:scale(.96)}
+.ask button:disabled{opacity:.5}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btns button{height:46px;font-size:24px;font-weight:700}
 .plus{color:var(--g);background:rgba(43,255,154,.08);border:1px solid var(--g)}
@@ -102,6 +109,11 @@ button{font-family:inherit;cursor:pointer}
     <div id="steps" style="display:flex;flex-direction:column;gap:7px"></div>
   </div>
 
+  <div class="ask hide" id="askBox">
+    <button class="askMain o" data-m="forex">📡 СИГНАЛ · ВАЛЮТЫ</button>
+    <div class="askRow"><button data-m="crypto">₿ Крипта</button><button data-m="commodities">🛢 Золото</button><button data-m="indices">📈 Индексы</button></div>
+  </div>
+
   <div class="score">
     <div class="cell w"><span class="lbl">ПЛЮС</span><span class="num o" id="w">0</span></div>
     <div class="cell l"><span class="lbl">МИНУС</span><span class="num o" id="l">0</span></div>
@@ -119,13 +131,19 @@ button{font-family:inherit;cursor:pointer}
   <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span><span id="liveTxt">AI</span></span></div>
 </div></div>
 </div>
-<div class="toast" id="toast">Скопировано: <span id="toastTxt"></span></div>
+<div class="toast" id="toast"></div>
 <script>
 (function () {
   var tg = window.Telegram && Telegram.WebApp;
   try { tg.ready(); tg.expand(); tg.setHeaderColor("#04070c"); tg.setBackgroundColor("#04070c"); } catch (e) {}
   var q = new URLSearchParams(location.search);
-  var TOPIC = q.get("t") || "", HOST = q.get("h") || "https://ntfy.sh";
+  var TOPIC = q.get("t") || "", REQ = q.get("r") || "", HOST = q.get("h") || "https://ntfy.sh";
+  var toastTimer;
+  function toast(text, ms) {
+    var t = document.getElementById("toast"); t.textContent = text; t.classList.add("on");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("on"); }, ms || 2500);
+  }
+  var LABELS = { forex: "💱 Валютные пары", crypto: "₿ Криптовалюта", commodities: "🛢 Сырьевые товары", indices: "📈 Индексы" };
   function norm(o) {
     return { s: o.s || (TOPIC ? "idle" : "signal"), a: o.a || "", b: o.b || "", d: o.d || "",
              c: +o.c || 0, e: +o.e || 0, x: +o.x || 3, n: o.n || "", m: o.m || "", ts: +o.ts || 0 };
@@ -181,6 +199,11 @@ button{font-family:inherit;cursor:pointer}
 
   // живое обновление: бот шлёт каждое новое состояние в личный канал
   function apply(o, fresh) {
+    if (o.note && !o.s) {               // ответ бота без смены состояния (например, «рынок закрыт»)
+      if (fresh) toast(o.note, 4500);
+      if (P.pending) { P = norm({ s: "idle" }); setStatic(); render(); }
+      return;
+    }
     var n = norm(o);
     if (n.ts && P.ts && n.ts < P.ts) return;
     var isNew = n.s === "signal" && n.n && n.n !== P.n;
@@ -199,6 +222,22 @@ button{font-family:inherit;cursor:pointer}
     try { var m = JSON.parse(line); if (m.event === "message" && m.message) return JSON.parse(m.message); } catch (e) {}
     return null;
   }
+  // запрос сигнала прямо из плашки
+  function ask(m) {
+    if (!REQ) { toast("Откройте плашку кнопкой «📱 Плашка» в боте", 3500); return; }
+    var btns = document.querySelectorAll(".ask button"); btns.forEach(function (b) { b.disabled = true; });
+    setTimeout(function () { btns.forEach(function (b) { b.disabled = false; }); }, 4000);
+    fetch(HOST + "/" + encodeURIComponent(REQ), { method: "POST", body: JSON.stringify({ cmd: "signal", m: m }) })
+      .then(function (r) {
+        if (!r.ok) throw 0;
+        P = norm({ s: "search", m: LABELS[m], ts: Math.floor(Date.now() / 1000) }); P.pending = true;
+        setStatic(); render(); fit(); toast("Запрос отправлен — подбираю сделку", 2000);
+        try { tg.HapticFeedback.impactOccurred("medium"); } catch (e) {}
+      })
+      .catch(function () { toast("Не удалось отправить запрос — проверьте интернет", 3500); });
+  }
+  document.querySelectorAll(".ask button").forEach(function (b) { b.onclick = function () { ask(b.getAttribute("data-m")); }; });
+
   if (TOPIC) {
     var base = HOST + "/" + encodeURIComponent(TOPIC);
     fetch(base + "/json?poll=1&since=12h").then(function (r) { return r.text(); }).then(function (t) {
@@ -228,8 +267,7 @@ button{font-family:inherit;cursor:pointer}
     if (!txt) return;
     function done() {
       b.classList.add("ok"); b.innerHTML = OK;
-      $("toastTxt").textContent = txt; $("toast").classList.add("on");
-      setTimeout(function () { $("toast").classList.remove("on"); }, 1500);
+      toast("Скопировано: " + txt, 1500);
       try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
     }
     if (fallbackCopy(txt)) { done(); return; }
@@ -269,6 +307,8 @@ button{font-family:inherit;cursor:pointer}
       $("loadText").textContent = searching ? "Ищу лучшую точку входа среди всех активов рынка"
         : "Нажмите «📡 Получить сигнал» в боте — сделка появится здесь сама";
       $("loadBar").classList.toggle("hide", !searching); $("steps").classList.toggle("hide", !searching);
+      $("askBox").classList.toggle("hide", searching || !TOPIC);
+      if (!searching && TOPIC) $("loadText").textContent = "Выберите рынок — бот подберёт сделку, и она появится здесь";
       if (searching) steps(); return;
     }
     $("dirBox").classList.remove("hide"); $("sigBox").classList.remove("hide"); $("loadBox").classList.add("hide");
@@ -282,7 +322,9 @@ button{font-family:inherit;cursor:pointer}
       $("timer").textContent = fmt(left);
       $("fill").style.width = Math.max(0, Math.min(100, left / total * 100)) + "%";
       $("sigBar").classList.remove("hide");
+      $("askBox").classList.add("hide");
     } else {
+      $("askBox").classList.toggle("hide", !TOPIC);
       $("sigText").innerHTML = "Сигнал <b>#" + P.n + "</b> &nbsp;<span class='fin'>СДЕЛКА ОТРАБОТАЛА</span>";
       $("timer").textContent = ""; $("sigBar").classList.add("hide");
     }
