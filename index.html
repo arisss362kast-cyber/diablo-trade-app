@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diablo Trade</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--c:#00e5ff;--g:#2bff9a;--r:#ff3b6b;--t:#e6fbff;--m:#9fc6d6}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#04070c;color:var(--t);font-family:Bahnschrift,"Segoe UI",Roboto,Arial,sans-serif}
+body{display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;min-height:100vh;
+  background-image:linear-gradient(rgba(0,229,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.06) 1px,transparent 1px);background-size:28px 28px}
+.o{font-family:Orbitron,Bahnschrift,"Segoe UI",Roboto,sans-serif;letter-spacing:.04em}
+.wrap{width:100%;max-width:360px;filter:drop-shadow(0 0 22px rgba(0,229,255,.28))}
+.card{position:relative;overflow:hidden;padding:18px 18px 14px;background:rgba(6,13,22,.96);border:1px solid rgba(0,229,255,.45);
+  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);display:flex;flex-direction:column;gap:14px}
+.scan{position:absolute;left:0;right:0;top:0;height:60px;background:linear-gradient(180deg,transparent,rgba(0,229,255,.07),transparent);pointer-events:none;animation:scan 4s linear infinite}
+@keyframes scan{from{transform:translateY(-100%)}to{transform:translateY(900%)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes load{from{width:8%}to{width:94%}}
+@media (prefers-reduced-motion:reduce){.scan,.live,.loadfill{animation:none!important}}
+.top{display:flex;align-items:center;justify-content:space-between}
+.lbl{font-size:10px;letter-spacing:.24em;color:#6fcfe6}
+.pair{font-weight:700;font-size:21px;margin-top:3px;display:flex;align-items:center;gap:8px}
+button{font-family:inherit;cursor:pointer}
+.copy{width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.5);color:var(--c);padding:0}
+.copy.ok{color:var(--g);border-color:var(--g)}
+.tf{font-weight:700;font-size:15px;color:var(--c);background:rgba(0,229,255,.1);border:1px solid var(--c);padding:7px 11px}
+.broker{font-size:12px;color:var(--m);margin-top:-6px}
+.dir{display:flex;align-items:center;justify-content:center;gap:18px;padding:4px 0}
+.ring{width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid currentColor}
+.ring svg{width:44px;height:44px}
+.up{color:var(--g)}.dn{color:var(--r)}
+.ring.up{box-shadow:0 0 20px rgba(43,255,154,.35),inset 0 0 14px rgba(43,255,154,.2)}
+.ring.dn{box-shadow:0 0 20px rgba(255,59,107,.35),inset 0 0 14px rgba(255,59,107,.2)}
+.side{font-weight:900;font-size:34px;text-shadow:0 0 12px currentColor}
+.sub{font-size:13px;color:var(--m)}
+.box{border:1px solid rgba(0,229,255,.4);background:rgba(0,229,255,.05);padding:13px;display:flex;flex-direction:column;gap:10px}
+.boxh{display:flex;align-items:center;gap:8px;color:var(--c);font-weight:700;font-size:13px;letter-spacing:.14em}
+.muted{font-size:13px;color:var(--m)}
+.bar{height:6px;background:rgba(0,229,255,.12);position:relative}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--c);box-shadow:0 0 10px var(--c);transition:width .9s linear}
+.loadfill{width:60%;animation:load 2.6s ease-in-out infinite alternate}
+.step{display:flex;justify-content:space-between;font-size:13px;color:#d4ecf5}
+.done{color:var(--g)}.act{color:var(--c)}.wait{color:#6f8f9c}
+.live{animation:blink 1.6s ease-in-out infinite}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cell{padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+.cell.w{border:1px solid rgba(43,255,154,.35);background:rgba(43,255,154,.06)}
+.cell.l{border:1px solid rgba(255,59,107,.35);background:rgba(255,59,107,.06);align-items:flex-end}
+.cell.w .lbl{color:#7fe8b8}.cell.l .lbl{color:#ff9db4}
+.num{font-weight:900;font-size:36px;line-height:1}
+.cell.w .num{color:var(--g);text-shadow:0 0 12px rgba(43,255,154,.55)}.cell.l .num{color:var(--r);text-shadow:0 0 12px rgba(255,59,107,.55)}
+.sig{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:#b9dbe8}
+.sig b{color:var(--t)}
+.timer{font-weight:700;font-size:18px;color:var(--c)}
+.fin{display:inline-block;padding:3px 10px;font-weight:700;font-size:13px;letter-spacing:.08em;color:var(--c);border:1px solid var(--c);background:rgba(0,229,255,.08)}
+.brand{display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(0,229,255,.2);padding-top:10px}
+.brand span{font-weight:900;font-size:18px;letter-spacing:.22em;text-shadow:0 0 10px rgba(0,229,255,.8)}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.warn{color:#ff9db4;letter-spacing:.08em;font-weight:700}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 6px var(--g);margin-right:5px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="scan" aria-hidden="true"></div>
+  <div class="top">
+    <div><div class="lbl">АКТИВ</div>
+      <div class="pair o"><span id="pair">—</span>
+        <button class="copy" id="copy" aria-label="Скопировать название актива"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13"/><path d="M4 16V4h12"/></svg></button>
+      </div>
+    </div>
+    <div class="tf o" id="tf">M3</div>
+  </div>
+  <div class="broker" id="broker"></div>
+
+  <div class="dir" id="dirBox">
+    <div class="ring" id="ring"></div>
+    <div><div class="side o" id="side"></div><div class="sub" id="sub"></div></div>
+  </div>
+
+  <div class="box hide" id="loadBox">
+    <div class="boxh o"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>ПОДГОТОВКА СИГНАЛА</div>
+    <div class="muted" id="loadText">Сканирую рынок · жду сильную точку входа</div>
+    <div class="bar"><div class="fill loadfill"></div></div>
+    <div id="steps" style="display:flex;flex-direction:column;gap:7px"></div>
+  </div>
+
+  <div class="score">
+    <div class="cell w"><span class="lbl">ПЛЮС</span><span class="num o" id="w">0</span></div>
+    <div class="cell l"><span class="lbl">МИНУС</span><span class="num o" id="l">0</span></div>
+  </div>
+
+  <div id="sigBox" style="display:flex;flex-direction:column;gap:6px">
+    <div class="sig"><span id="sigText"></span><span class="timer o" id="timer"></span></div>
+    <div class="bar" id="sigBar"><div class="fill" id="fill" style="width:100%"></div></div>
+  </div>
+
+  <div class="brand"><span class="o">DIABLO TRADE</span></div>
+  <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span>AI</span></div>
+</div></div>
+<script>
+(function () {
+  var tg = window.Telegram && Telegram.WebApp;
+  try { tg.ready(); tg.expand(); tg.setHeaderColor("#04070c"); tg.setBackgroundColor("#04070c"); } catch (e) {}
+  var q = new URLSearchParams(location.search);
+  var P = { s: q.get("s") || "signal", a: q.get("a") || "", b: q.get("b") || "", d: q.get("d") || "",
+            c: +q.get("c") || 0, e: +q.get("e") || 0, x: +q.get("x") || 3, n: q.get("n") || "",
+            w: +q.get("w") || 0, l: +q.get("l") || 0, m: q.get("m") || "" };
+  var $ = function (id) { return document.getElementById(id); };
+  var UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><path d="M5 11l7-7 7 7"/></svg>';
+  var DN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="M5 13l7 7 7-7"/></svg>';
+  var OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+  var STEPS = ["Тренд EMA", "RSI", "Полосы Боллинджера", "Свечные паттерны", "Сила тренда ADX"];
+
+  $("w").textContent = P.w; $("l").textContent = P.l;
+  $("tf").textContent = "M" + P.x;
+  $("pair").textContent = P.a || (P.m || "—");
+  if (P.b && P.b !== P.a) $("broker").textContent = "В терминале: " + P.b; else $("broker").classList.add("hide");
+  if (!P.a) $("copy").classList.add("hide");
+
+  $("copy").onclick = function () {
+    var b = this, txt = P.b || P.a;
+    function done() { b.classList.add("ok"); b.innerHTML = OK; try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} }
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, done); else done();
+  };
+
+  function fmt(s) { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+
+  function steps() {
+    var k = Math.floor(Date.now() / 1600) % (STEPS.length + 1), h = "";
+    STEPS.forEach(function (n, i) {
+      var st = i < k ? '<span class="done" style="display:flex;align-items:center;gap:4px">' + OK + 'готово</span>'
+        : i === k ? '<span class="act live">анализ…</span>' : '<span class="wait">в очереди</span>';
+      h += '<div class="step"><span>' + n + '</span>' + st + '</div>';
+    });
+    $("steps").innerHTML = h;
+  }
+
+  function render() {
+    if (P.s === "search" || !P.d) {
+      $("dirBox").classList.add("hide"); $("sigBox").classList.add("hide"); $("loadBox").classList.remove("hide");
+      $("loadText").textContent = "Ищу лучшую точку входа среди всех активов рынка";
+      steps(); return;
+    }
+    var up = P.d === "up";
+    $("ring").className = "ring " + (up ? "up" : "dn"); $("ring").innerHTML = up ? UP : DN;
+    $("side").className = "side o " + (up ? "up" : "dn"); $("side").textContent = up ? "BUY" : "SELL";
+    $("sub").textContent = up ? "цена пойдёт вверх" : "цена пойдёт вниз";
+    var now = Date.now() / 1000, left = P.e - now, total = Math.max(1, P.e - P.c);
+    if (left > 0) {
+      $("sigText").innerHTML = "Сигнал <b>#" + P.n + "</b> · до закрытия";
+      $("timer").textContent = fmt(left);
+      $("fill").style.width = Math.max(0, Math.min(100, left / total * 100)) + "%";
+      $("sigBar").classList.remove("hide");
+    } else {
+      $("sigText").innerHTML = "Сигнал <b>#" + P.n + "</b> &nbsp;<span class='fin'>СДЕЛКА ОТРАБОТАЛА</span>";
+      $("timer").textContent = ""; $("sigBar").classList.add("hide");
+    }
+  }
+  render(); setInterval(render, 1000);
+})();
+</script>
+</body>
+</html>
