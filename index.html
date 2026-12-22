@@ -68,6 +68,13 @@ button{font-family:inherit;cursor:pointer}
 .size span{align-self:center;color:var(--m);font-size:13px;min-width:44px;text-align:center}
 .toast{white-space:nowrap;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#062a1c;color:var(--g);border:1px solid var(--g);padding:9px 16px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btns button{height:46px;font-size:24px;font-weight:700}
+.plus{color:var(--g);background:rgba(43,255,154,.08);border:1px solid var(--g)}
+.minus{color:var(--r);background:rgba(255,59,107,.08);border:1px solid var(--r)}
+.btns button:active,.size button:active{transform:scale(.95)}
+.tools{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--m)}
+.tools button{background:none;border:1px solid rgba(0,229,255,.3);color:var(--m);padding:6px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -105,6 +112,9 @@ button{font-family:inherit;cursor:pointer}
     <div class="bar" id="sigBar"><div class="fill" id="fill" style="width:100%"></div></div>
   </div>
 
+  <div class="btns"><button class="plus o" id="bWin" aria-label="Добавить плюс">+</button><button class="minus o" id="bLoss" aria-label="Добавить минус">−</button></div>
+  <div class="tools"><span id="rate">Ваш счёт</span><span style="display:flex;gap:6px"><button id="undo">Отменить</button><button id="reset">Сброс</button></span></div>
+
   <div class="brand"><span class="o">DIABLO TRADE</span></div>
   <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span>AI</span></div>
 </div></div>
@@ -125,7 +135,35 @@ button{font-family:inherit;cursor:pointer}
   var OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
   var STEPS = ["Тренд EMA", "RSI", "Полосы Боллинджера", "Свечные паттерны", "Сила тренда ADX"];
 
-  $("w").textContent = P.w; $("l").textContent = P.l;
+  // личный счёт: у каждого человека свой (хранится в Telegram за его аккаунтом)
+  var S = { w: 0, l: 0, hist: [] };
+  try { var ls = JSON.parse(localStorage.getItem("dt_score") || "null"); if (ls) S = ls; } catch (e) {}
+  function drawScore() {
+    $("w").textContent = S.w; $("l").textContent = S.l;
+    var t = S.w + S.l;
+    $("rate").textContent = t ? "Сделок: " + t + " · винрейт " + Math.round(S.w / t * 100) + "%" : "Ваш счёт";
+  }
+  function saveScore() {
+    var v = JSON.stringify(S);
+    try { localStorage.setItem("dt_score", v); } catch (e) {}
+    try { tg.CloudStorage.setItem("dt_score", v); } catch (e) {}
+    drawScore();
+  }
+  try { tg.CloudStorage.getItem("dt_score", function (err, v) {
+    if (!err && v) { try { S = JSON.parse(v); drawScore(); } catch (e) {} }
+  }); } catch (e) {}
+  function tap(kind) {
+    S[kind]++; S.hist.push(kind); if (S.hist.length > 200) S.hist.shift(); saveScore();
+    try { tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
+  }
+  $("bWin").onclick = function () { tap("w"); };
+  $("bLoss").onclick = function () { tap("l"); };
+  $("undo").onclick = function () { var k = S.hist.pop(); if (k && S[k] > 0) S[k]--; saveScore(); };
+  $("reset").onclick = function () {
+    function go(ok) { if (ok) { S = { w: 0, l: 0, hist: [] }; saveScore(); } }
+    try { tg.showConfirm("Сбросить счёт плюсов и минусов?", go); } catch (e) { go(confirm("Сбросить счёт?")); }
+  };
+  drawScore();
   $("tf").textContent = "M" + P.x;
   $("pair").textContent = P.a || (P.m || "—");
   if (P.b && P.b !== P.a) $("broker").textContent = "В терминале: " + P.b; else $("broker").classList.add("hide");
