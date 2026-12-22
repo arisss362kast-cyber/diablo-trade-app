@@ -96,9 +96,9 @@ button{font-family:inherit;cursor:pointer}
   </div>
 
   <div class="box hide" id="loadBox">
-    <div class="boxh o"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>ПОДГОТОВКА СИГНАЛА</div>
+    <div class="boxh o"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span id="loadTitle">ПОДГОТОВКА СИГНАЛА</span></div>
     <div class="muted" id="loadText">Сканирую рынок · жду сильную точку входа</div>
-    <div class="bar"><div class="fill loadfill"></div></div>
+    <div class="bar" id="loadBar"><div class="fill loadfill"></div></div>
     <div id="steps" style="display:flex;flex-direction:column;gap:7px"></div>
   </div>
 
@@ -116,7 +116,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="tools"><span id="rate">Ваш счёт</span><span style="display:flex;gap:6px"><button id="undo">Отменить</button><button id="reset">Сброс</button></span></div>
 
   <div class="brand"><span class="o">DIABLO TRADE</span></div>
-  <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span>AI</span></div>
+  <div class="foot"><span class="warn">НЕ ФИНАНСОВАЯ РЕКОМЕНДАЦИЯ</span><span style="color:var(--m)"><span class="dot live"></span><span id="liveTxt">AI</span></span></div>
 </div></div>
 </div>
 <div class="toast" id="toast">Скопировано: <span id="toastTxt"></span></div>
@@ -125,9 +125,13 @@ button{font-family:inherit;cursor:pointer}
   var tg = window.Telegram && Telegram.WebApp;
   try { tg.ready(); tg.expand(); tg.setHeaderColor("#04070c"); tg.setBackgroundColor("#04070c"); } catch (e) {}
   var q = new URLSearchParams(location.search);
-  var P = { s: q.get("s") || "signal", a: q.get("a") || "", b: q.get("b") || "", d: q.get("d") || "",
-            c: +q.get("c") || 0, e: +q.get("e") || 0, x: +q.get("x") || 3, n: q.get("n") || "",
-            w: +q.get("w") || 0, l: +q.get("l") || 0, m: q.get("m") || "" };
+  var TOPIC = q.get("t") || "", HOST = q.get("h") || "https://ntfy.sh";
+  function norm(o) {
+    return { s: o.s || (TOPIC ? "idle" : "signal"), a: o.a || "", b: o.b || "", d: o.d || "",
+             c: +o.c || 0, e: +o.e || 0, x: +o.x || 3, n: o.n || "", m: o.m || "", ts: +o.ts || 0 };
+  }
+  var init = {}; q.forEach(function (v, k) { init[k] = v; });
+  var P = norm(init);
   var $ = function (id) { return document.getElementById(id); };
   var UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><path d="M5 11l7-7 7 7"/></svg>';
   var DN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="M5 13l7 7 7-7"/></svg>';
@@ -163,10 +167,54 @@ button{font-family:inherit;cursor:pointer}
     try { tg.showConfirm("Сбросить счёт плюсов и минусов?", go); } catch (e) { go(confirm("Сбросить счёт?")); }
   };
   drawScore();
-  $("tf").textContent = "M" + P.x;
-  $("pair").textContent = P.a || (P.m || "—");
-  if (P.b && P.b !== P.a) $("broker").textContent = "В терминале: " + P.b; else $("broker").classList.add("hide");
-  if (!P.a) $("copy").classList.add("hide");
+  function setStatic() {
+    $("tf").textContent = "M" + P.x;
+    var hasSig = P.s === "signal" && P.a;
+    $("pair").textContent = hasSig ? P.a : (P.s === "search" ? (P.m || "Поиск…") : "—");
+    if (hasSig && P.b && P.b !== P.a) { $("broker").textContent = "В терминале: " + P.b; $("broker").classList.remove("hide"); }
+    else $("broker").classList.add("hide");
+    $("copy").classList.toggle("hide", !hasSig);
+    $("copy").classList.remove("ok");
+    $("copy").innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13"/><path d="M4 16V4h12"/></svg>';
+  }
+  setStatic();
+
+  // живое обновление: бот шлёт каждое новое состояние в личный канал
+  function apply(o, fresh) {
+    var n = norm(o);
+    if (n.ts && P.ts && n.ts < P.ts) return;
+    var isNew = n.s === "signal" && n.n && n.n !== P.n;
+    P = n; setStatic(); render(); fit();
+    if (fresh && isNew) {
+      $("wrap").animate && $("wrap").animate([{ filter: "drop-shadow(0 0 40px #00e5ff)" }, { filter: "drop-shadow(0 0 22px rgba(0,229,255,.28))" }], { duration: 1200 });
+      try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+    }
+  }
+  function setLive(on) {
+    var d = document.querySelector(".dot");
+    d.style.background = on ? "#2bff9a" : "#6f8f9c"; d.style.boxShadow = on ? "0 0 6px #2bff9a" : "none";
+    $("liveTxt").textContent = on ? "LIVE" : "нет связи";
+  }
+  function parseMsg(line) {
+    try { var m = JSON.parse(line); if (m.event === "message" && m.message) return JSON.parse(m.message); } catch (e) {}
+    return null;
+  }
+  if (TOPIC) {
+    var base = HOST + "/" + encodeURIComponent(TOPIC);
+    fetch(base + "/json?poll=1&since=12h").then(function (r) { return r.text(); }).then(function (t) {
+      var last = null;
+      t.split("\n").forEach(function (line) { var o = parseMsg(line); if (o) last = o; });
+      if (last) apply(last, false);
+    }).catch(function () {});
+    (function connect() {
+      try {
+        var es = new EventSource(base + "/sse");
+        es.onopen = function () { setLive(true); };
+        es.onmessage = function (ev) { var o = parseMsg(ev.data); if (o) apply(o, true); };
+        es.onerror = function () { setLive(false); };
+      } catch (e) { setLive(false); }
+    })();
+  }
 
   function fallbackCopy(txt) {
     var t = document.createElement("textarea");
@@ -214,11 +262,16 @@ button{font-family:inherit;cursor:pointer}
   }
 
   function render() {
-    if (P.s === "search" || !P.d) {
+    if (P.s !== "signal" || !P.d) {
       $("dirBox").classList.add("hide"); $("sigBox").classList.add("hide"); $("loadBox").classList.remove("hide");
-      $("loadText").textContent = "Ищу лучшую точку входа среди всех активов рынка";
-      steps(); return;
+      var searching = P.s === "search";
+      $("loadTitle").textContent = searching ? "ПОДГОТОВКА СИГНАЛА" : "ОЖИДАНИЕ СИГНАЛА";
+      $("loadText").textContent = searching ? "Ищу лучшую точку входа среди всех активов рынка"
+        : "Нажмите «📡 Получить сигнал» в боте — сделка появится здесь сама";
+      $("loadBar").classList.toggle("hide", !searching); $("steps").classList.toggle("hide", !searching);
+      if (searching) steps(); return;
     }
+    $("dirBox").classList.remove("hide"); $("sigBox").classList.remove("hide"); $("loadBox").classList.add("hide");
     var up = P.d === "up";
     $("ring").className = "ring " + (up ? "up" : "dn"); $("ring").innerHTML = up ? UP : DN;
     $("side").className = "side o " + (up ? "up" : "dn"); $("side").textContent = up ? "BUY" : "SELL";
