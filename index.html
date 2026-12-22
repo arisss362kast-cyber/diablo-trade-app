@@ -138,6 +138,7 @@ button{font-family:inherit;cursor:pointer}
   try { tg.ready(); tg.expand(); tg.setHeaderColor("#04070c"); tg.setBackgroundColor("#04070c"); } catch (e) {}
   var q = new URLSearchParams(location.search);
   var TOPIC = q.get("t") || "", BOTU = q.get("u") || "", HOST = q.get("h") || "https://ntfy.sh";
+  var REQ = q.get("r") || "", RELAY = q.get("q") || "https://dt-relay.arisss362kast.workers.dev";
   var toastTimer;
   function toast(text, ms) {
     var t = document.getElementById("toast"); t.textContent = text; t.classList.add("on");
@@ -224,15 +225,23 @@ button{font-family:inherit;cursor:pointer}
   }
   // запрос сигнала прямо из плашки
   function ask(m) {
-    if (!BOTU) { toast("Откройте плашку кнопкой «📱 Плашка» в боте", 3500); return; }
-    var link = "https://t.me/" + BOTU + "?start=sig_" + m;
-    try {
-      if (tg && tg.openTelegramLink && tg.initData) tg.openTelegramLink(link);
-      else window.open(link, "_blank");
-    } catch (e) { window.open(link, "_blank"); }
+    if (!REQ) { toast("Откройте плашку заново кнопкой «📱 Плашка» в боте", 3500); return; }
+    if (P && P.s === "search") { toast("Уже подбираю сделку — подождите", 2000); return; }
+    var prev = P;
     P = norm({ s: "search", m: LABELS[m], ts: Math.floor(Date.now() / 1000) }); P.pending = true;
-    setStatic(); render(); fit(); toast("Запрос отправлен — подбираю сделку", 2000);
+    setStatic(); render(); fit();
     try { tg.HapticFeedback.impactOccurred("medium"); } catch (e) {}
+    // плашка не закрывается: запрос уходит боту через посредника
+    fetch(RELAY + "/req/" + encodeURIComponent(REQ), { method: "POST", body: JSON.stringify({ cmd: "signal", m: m }) })
+      .then(function (r) {
+        if (!r.ok) throw 0;
+        toast("Запрос отправлен — подбираю сделку", 2000);
+        var mine = P;
+        setTimeout(function () {            // бот не подтвердил поиск — скорее всего, он выключен
+          if (P === mine && P.pending) { P = prev; setStatic(); render(); fit(); toast("Бот не ответил — попробуйте позже", 3500); }
+        }, 25000);
+      })
+      .catch(function () { P = prev; setStatic(); render(); fit(); toast("Нет связи с ботом — попробуйте ещё раз", 3000); });
   }
   document.querySelectorAll(".ask button").forEach(function (b) { b.onclick = function () { ask(b.getAttribute("data-m")); }; });
 
