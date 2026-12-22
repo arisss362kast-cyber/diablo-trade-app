@@ -137,7 +137,7 @@ button{font-family:inherit;cursor:pointer}
   var tg = window.Telegram && Telegram.WebApp;
   try { tg.ready(); tg.expand(); tg.setHeaderColor("#04070c"); tg.setBackgroundColor("#04070c"); } catch (e) {}
   var q = new URLSearchParams(location.search);
-  var TOPIC = q.get("t") || "", REQ = q.get("r") || "", HOST = q.get("h") || "https://ntfy.sh";
+  var TOPIC = q.get("t") || "", BOTU = q.get("u") || "", HOST = q.get("h") || "https://ntfy.sh";
   var toastTimer;
   function toast(text, ms) {
     var t = document.getElementById("toast"); t.textContent = text; t.classList.add("on");
@@ -224,17 +224,15 @@ button{font-family:inherit;cursor:pointer}
   }
   // запрос сигнала прямо из плашки
   function ask(m) {
-    if (!REQ) { toast("Откройте плашку кнопкой «📱 Плашка» в боте", 3500); return; }
-    var btns = document.querySelectorAll(".ask button"); btns.forEach(function (b) { b.disabled = true; });
-    setTimeout(function () { btns.forEach(function (b) { b.disabled = false; }); }, 4000);
-    fetch(HOST + "/" + encodeURIComponent(REQ), { method: "POST", body: JSON.stringify({ cmd: "signal", m: m }) })
-      .then(function (r) {
-        if (!r.ok) throw 0;
-        P = norm({ s: "search", m: LABELS[m], ts: Math.floor(Date.now() / 1000) }); P.pending = true;
-        setStatic(); render(); fit(); toast("Запрос отправлен — подбираю сделку", 2000);
-        try { tg.HapticFeedback.impactOccurred("medium"); } catch (e) {}
-      })
-      .catch(function () { toast("Не удалось отправить запрос — проверьте интернет", 3500); });
+    if (!BOTU) { toast("Откройте плашку кнопкой «📱 Плашка» в боте", 3500); return; }
+    var link = "https://t.me/" + BOTU + "?start=sig_" + m;
+    try {
+      if (tg && tg.openTelegramLink && tg.initData) tg.openTelegramLink(link);
+      else window.open(link, "_blank");
+    } catch (e) { window.open(link, "_blank"); }
+    P = norm({ s: "search", m: LABELS[m], ts: Math.floor(Date.now() / 1000) }); P.pending = true;
+    setStatic(); render(); fit(); toast("Запрос отправлен — подбираю сделку", 2000);
+    try { tg.HapticFeedback.impactOccurred("medium"); } catch (e) {}
   }
   document.querySelectorAll(".ask button").forEach(function (b) { b.onclick = function () { ask(b.getAttribute("data-m")); }; });
 
